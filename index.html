@@ -990,6 +990,7 @@ async function loadUrunler() {
   }
 
   const urunler = Object.entries(data).map(([id,u]) => ({id,...u}));
+  urunler.sort((a,b) => (a.sira ?? 9999) - (b.sira ?? 9999));
   let html = '';
 
   urunler.forEach(u => {
