@@ -2948,9 +2948,19 @@ async function loadUrunlerAdmin() {
     return;
   }
   const urunler = Object.entries(data).map(([id, u]) => ({ id, ...u }));
-  liste.innerHTML = urunler.map(u => `
-    <div style="display:flex;align-items:center;gap:14px;padding:12px 4px;border-bottom:1px solid var(--border);">
-      <img src="${u.resim1||''}" alt="" style="width:60px;height:60px;object-fit:cover;border-radius:8px;background:var(--bg);"
+  urunler.sort((a,b) => (a.sira ?? 9999) - (b.sira ?? 9999));
+
+  const container = document.createElement('div');
+  container.style.cssText = 'display:flex;flex-direction:column;gap:10px;';
+
+  urunler.forEach(u => {
+    const row = document.createElement('div');
+    row.dataset.id = u.id;
+    row.draggable = true;
+    row.style.cssText = 'display:flex;align-items:center;gap:14px;background:var(--bg);border-radius:10px;padding:12px;border:1px solid var(--border);cursor:grab;user-select:none;';
+    row.innerHTML = `
+      <span style="font-size:1.3em;color:var(--muted);flex-shrink:0;cursor:grab;" title="Sürükle">⠿</span>
+      <img src="${u.resim1||''}" alt="" draggable="false" style="width:60px;height:60px;object-fit:cover;border-radius:8px;background:var(--surface);flex-shrink:0;"
         onerror="this.src='https://placehold.co/60x60/8B0000/E8B84B?text=?'">
       <div style="flex:1;min-width:0;">
         <div style="font-weight:600;font-size:0.92em;">${u.ad||'İsimsiz Ürün'}</div>
@@ -2959,8 +2969,38 @@ async function loadUrunlerAdmin() {
       <div style="display:flex;gap:6px;flex-shrink:0;">
         <button class="btn btn-secondary btn-sm" onclick="urunModalAc('${u.id}')">✏️ Düzenle</button>
         <button class="btn btn-danger btn-sm" onclick="silUrun('${u.id}', '${(u.ad||'').replace(/'/g,"\\'")}')">🗑️ Sil</button>
-      </div>
-    </div>`).join('');
+      </div>`;
+
+    // Drag & drop
+    row.addEventListener('dragstart', e => {
+      e.dataTransfer.effectAllowed = 'move';
+      row.style.opacity = '0.4';
+      container._dragging = row;
+    });
+    row.addEventListener('dragend', () => {
+      row.style.opacity = '1';
+      container._dragging = null;
+      urunSiralamaKaydet(container);
+    });
+    row.addEventListener('dragover', e => {
+      e.preventDefault();
+      const dragging = container._dragging;
+      if (!dragging || dragging === row) return;
+      const rect = row.getBoundingClientRect();
+      if (e.clientY < rect.top + rect.height / 2) container.insertBefore(dragging, row);
+      else container.insertBefore(dragging, row.nextSibling);
+    });
+    container.appendChild(row);
+  });
+
+  liste.innerHTML = '';
+  liste.appendChild(container);
+}
+
+async function urunSiralamaKaydet(container) {
+  const updates = {};
+  container.querySelectorAll('[data-id]').forEach((row, i) => { updates['kulup/urunler/' + row.dataset.id + '/sira'] = i; });
+  await db.ref().update(updates);
 }
 
 function urunModalAc(id) {
@@ -3016,6 +3056,14 @@ async function kaydetUrun() {
   // boş stringleri temizle
   Object.keys(veri).forEach(k => { if (veri[k] === '') delete veri[k]; });
 
+  const tumSnap = await db.ref('kulup/urunler').once('value');
+  const tum = tumSnap.val() || {};
+  if (id) {
+    if (tum[id] && tum[id].sira !== undefined) veri.sira = tum[id].sira; // mevcut sırayı koru
+  } else {
+    const siralar = Object.values(tum).map(u => u.sira).filter(x => typeof x === 'number');
+    veri.sira = siralar.length ? Math.max(...siralar) + 1 : Object.keys(tum).length; // yeni ürün en sona
+  }
   const ref = id ? db.ref('kulup/urunler/' + id) : db.ref('kulup/urunler').push();
   await ref.set(veri);
   closeUrunModal();
@@ -3173,6 +3221,10 @@ async function kaydetVideo() {
   if (id) {
     await db.ref('kulup/videolar/' + id).update(veri);
   } else {
+    // Yeni video en üste: mevcut en küçük sıranın bir altı
+    const tumSnap = await db.ref('kulup/videolar').once('value');
+    const siralar = Object.values(tumSnap.val() || {}).map(v => v.sira).filter(x => typeof x === 'number');
+    veri.sira = siralar.length ? Math.min(...siralar) - 1 : 0;
     await db.ref('kulup/videolar').push(veri);
   }
   videoModalKapat();
