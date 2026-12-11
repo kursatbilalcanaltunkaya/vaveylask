@@ -23,10 +23,13 @@ body {
 .site-header, .site-nav, .bottom-nav { flex-shrink: 0; }
 .page-section.active { flex: 1; }
 
+/* ========= SABİT ÜST ALAN (header + menü) ========= */
+.sticky-top { position: sticky; top: 0; z-index: 100; }
+
 /* ========= HEADER ========= */
 .site-header {
   background: linear-gradient(135deg, var(--red), var(--red2));
-  color: var(--gold); position: sticky; top: 0; z-index: 100;
+  color: var(--gold);
   box-shadow: 0 2px 12px rgba(0,0,0,0.25);
 }
 .header-inner {
@@ -573,6 +576,7 @@ body {
 </head>
 <body>
 
+<div class="sticky-top">
 <!-- ========= HEADER ========= -->
 <header class="site-header">
   <div class="header-inner">
@@ -602,6 +606,7 @@ body {
   <button class="nav-tab nav-tab-veli2" onclick="showPage('veli',this)">👨‍👧 Veli Bilgilendirme Sistemi</button>
   <button class="nav-tab nav-tab-mac2" onclick="showPage('maclar',this)">🎬 Maçlarımız</button>
 </nav>
+</div>
 
 <!-- ========= ANA SAYFA ========= -->
 <section class="page-section active" id="page-ana">
